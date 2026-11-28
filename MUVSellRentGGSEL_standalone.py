@@ -23,7 +23,7 @@ except ImportError:
     sys.exit("Рядом нет MUVSellRentGGSEL.py — скачайте его: https://muvsell.store/downloads/MUVSellRentGGSEL.py")
 
 NAME = "MUVSell Rent (GGSEL) — без Lovsel"
-VERSION = "0.2.2"
+VERSION = "0.3.0"
 DESCRIPTION = "Запуск плагина MUVSell для GGSEL на своём ПК, VPS или хостинге: кладётся рядом с MUVSellRentGGSEL.py, сам входит в GGSEL Seller API, следит за продажами и чатами, умеет автовыставление товаров (list-games). Python 3.9+, без сторонних библиотек."
 COMPAT = "Python 3.9+"
 
@@ -209,6 +209,7 @@ USAGE = """Команды:
   python MUVSellRentGGSEL_standalone.py offers                — мои товары GGSEL
   python MUVSellRentGGSEL_standalone.py games [поиск]         — игры MUVSell (аренда и оффлайн)
   python MUVSellRentGGSEL_standalone.py bind <товар> <игра> <часы за 1 шт>   — привязать товар к аренде
+                                       (GTA 6 на PS5: игра gta6-ps5 — покупатель пришлёт в чат код с экрана PS5)
   python MUVSellRentGGSEL_standalone.py bind-offline <товар> <игра>           — привязать товар к оффлайн-игре навсегда
   python MUVSellRentGGSEL_standalone.py price <товар> <наценка %|off>         — цена товара по наценке к MUVSell
   python MUVSellRentGGSEL_standalone.py unbind <товар>
@@ -286,6 +287,9 @@ def main(argv):
         for r in st["rentals"]:
             if not r.get("ended") and r["exp"] > _now():
                 print(f"  аренда #{r['order']}: {r['game']} {r['login']} — до {_msk(r['exp'])}")
+        for r in st.get("psn") or []:
+            if r.get("status") in ("await_code", "approving", "active", "ending"):
+                print(f"  GTA 6 (PS5) #{r['order']}: {r['status']}" + (f" — до {_msk(r['exp'])}" if r.get("exp") else ""))
         return
     if cmd == "list-games" and len(argv) >= 2:
         rent, off, err = core.games()

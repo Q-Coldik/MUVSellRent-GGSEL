@@ -14,6 +14,10 @@
 !офлайн, !помощь. За 10 минут до конца аренды — предупреждение, по окончании — сообщение. Нет свободных
 аккаунтов — оффер ставится на паузу и включается, когда аккаунт освободится.
 
+GTA 6 на PS5 (с 0.3.0): привяжите товар к «GTA 6 (PS5)» — после оплаты плагин берёт аренду PS5 на MUVSell и просит
+покупателя прислать в чат 6 цифр с экрана входа PS5 (или ссылку из QR-кода), подтверждает вход и сообщает начало
+и конец аренды.
+
 Автовыставление (с 0.2.0): плагин сам создаёт товары GGSEL для выбранных игр MUVSell — название, описание, инструкция,
 обложка игры, цена с вашей наценкой и выбор срока аренды — и сразу их привязывает."""
 
@@ -28,9 +32,9 @@ from datetime import datetime, timedelta, timezone
 MANIFEST = {
     "id": "muvsell.rent-ggsel",
     "name": "MUVSell Rent — аренда Steam",
-    "version": "0.2.2",
+    "version": "0.3.0",
     "author": "MUVSell",
-    "description": "Аренда Steam-аккаунтов и оффлайн-игры MUVSell в магазине GGSEL: выдача в чат заказа, коды Steam Guard, продление, пауза офферов без аккаунтов.",
+    "description": "Аренда Steam-аккаунтов, GTA 6 на PS5 и оффлайн-игры MUVSell в магазине GGSEL: выдача в чат заказа, коды Steam Guard, вход на PS5 по коду, продление, пауза офферов без аккаунтов.",
     "category": "delivery",
     "marketplace": "ggsel",
     "permissions": ["orders.read", "chats.read", "chats.write", "products.read", "products.write",
@@ -39,9 +43,9 @@ MANIFEST = {
     "homepage": "https://muvsell.store",
 }
 NAME = "MUVSell Rent (GGSEL)"
-VERSION = "0.2.2"
-DESCRIPTION = "Перепродажа аренды и оффлайн-игр MUVSell на GGSEL: выдача в чат заказа, коды Steam Guard, продление, пауза офферов без аккаунтов, автовыставление товаров с обложками и сроками. Плагин Lovsel или запуск на своём ПК/VPS с Python."
-CHANGELOG = "0.2.2: файл проходит проверку Lovsel при загрузке (точка входа app = WebPlugin(...) на верхнем уровне). 0.2.1: команды !данные, !офлайн и !код отвечают только по заказам этого чата (раньше — и по другим заказам с той же почтой). 0.2.0: автовыставление — плагин сам создаёт товары GGSEL для игр MUVSell: название, описание, инструкция, обложка, цена с вашей наценкой и выбор срока аренды; товар сразу привязан. 0.1.0: первая версия."
+VERSION = "0.3.0"
+DESCRIPTION = "Перепродажа аренды Steam, GTA 6 на PS5 и оффлайн-игр MUVSell на GGSEL: выдача в чат заказа, вход на PS5 по коду из чата, коды Steam Guard, продление, пауза офферов без аккаунтов, автовыставление товаров с обложками и сроками. Плагин Lovsel или запуск на своём ПК/VPS с Python."
+CHANGELOG = "0.3.0: перекуп GTA 6 на PS5 — привязка и автовыставление товара «GTA 6 (PS5)», покупатель присылает в чат код входа с экрана PS5 (или ссылку QR), плагин подтверждает вход, сообщает начало, напоминание и конец аренды; пауза товара, когда все консоли заняты. 0.2.2: файл проходит проверку Lovsel при загрузке (точка входа app = WebPlugin(...) на верхнем уровне). 0.2.1: команды !данные, !офлайн и !код отвечают только по заказам этого чата (раньше — и по другим заказам с той же почтой). 0.2.0: автовыставление — плагин сам создаёт товары GGSEL для игр MUVSell: название, описание, инструкция, обложка, цена с вашей наценкой и выбор срока аренды; товар сразу привязан. 0.1.0: первая версия."
 COMPAT = "Lovsel / Python 3.9+"
 
 SITE = "https://muvsell.store"
@@ -71,6 +75,19 @@ DEFAULTS = {
 }
 
 LIST_MAX = 30  # игр за один запуск автовыставления
+GTA_GAME_ID = "gta6-ps5"  # аренда GTA 6 на PS5 (API /psn): своя «игра» в списке аренды
+GTA_NAME = "GTA 6 (PS5)"
+GTA_ALT = ("GTA 6", "Grand Theft Auto VI", "GTA VI")  # для поиска категории площадки
+PSN_LIVE = ("await_code", "approving", "active", "ending")
+PSN_MAX_HOURS = 720
+PSN_STATE = {"await_code": ("Ждёт код PS5", "warning"), "approving": ("Проверяю вход", "warning"),
+             "active": ("Идёт", "success"), "ending": ("Завершается", "neutral"), "done": ("Завершена", "neutral"),
+             "refunded": ("Возврат — нет кода", "danger")}
+GTA_SAVES = ("На аккаунте есть подписка PS Plus: прогресс можно сохранять и загружать в облако PS Plus. Облако общее "
+             "для аккаунта — другие арендаторы могут перезаписать сохранения.",
+             "The account has PS Plus: you can save progress and upload saves to PS Plus cloud storage. The cloud is shared "
+             "by the account, so other renters may overwrite those saves.")
+GTA_ABOUT = "Аренда GTA 6 Ultimate Edition на PlayStation 5. Вход на вашей PS5 по коду с экрана консоли."
 TERMS = {1: ("1 час", "1 hour"), 6: ("6 часов", "6 hours"), 12: ("12 часов", "12 hours"), 24: ("1 день", "1 day"),
          72: ("3 дня", "3 days"), 168: ("7 дней", "7 days"), 336: ("14 дней", "14 days"), 720: ("30 дней", "30 days")}
 LISTING = {  # тексты автовыставленных товаров (ru, en): без ссылок и контактов — их не пропускает модерация
@@ -89,6 +106,25 @@ LISTING = {  # тексты автовыставленных товаров (ru,
                    "!время — сколько осталось, !данные — логин и пароль ещё раз, !продлить — продлить, !помощь — все команды.",
                    "Login details arrive in the order chat right after payment. Chat commands: !code — Steam Guard code, "
                    "!time — time left, !data — login and password again, !extend — extend, !help — all commands."),
+    "psn_title": ("GTA 6 Ultimate Edition PS5 — аренда аккаунта", "GTA 6 Ultimate Edition PS5 — account rental"),
+    "psn_desc": ("Аренда GTA 6 Ultimate Edition для PlayStation 5 на выбранный срок — играете на своей PS5.\n\n"
+                 "Как проходит аренда:\n• после оплаты на PS5 выберите «Добавить пользователя» → «Играть как гость» → "
+                 "«Войти другим способом»;\n• пришлите в чат заказа 6 цифр с экрана PS5 или ссылку из QR-кода — вход "
+                 "подтвердится примерно за минуту, экран входа не закрывайте;\n• срок начинается после входа, за 10 минут "
+                 "до конца придёт напоминание;\n• по окончании аккаунт выйдет с консоли.\n\n" + GTA_SAVES[0] + "\n\n"
+                 "Нужны PS5 и интернет. Не меняйте настройки аккаунта, не совершайте на нём покупки и не присылайте "
+                 "пароль от своего PSN.",
+                 "Rent GTA 6 Ultimate Edition for PlayStation 5 for the chosen term — you play on your own PS5.\n\n"
+                 "How it works:\n• after payment choose Add User > Play as a Guest > Sign In Another Way on your PS5;\n"
+                 "• send the 6-digit code from the PS5 screen or the QR-code link to the order chat — sign-in is confirmed "
+                 "in about a minute, keep the sign-in screen open;\n• the term starts after sign-in, you get a reminder "
+                 "10 minutes before the end;\n• when it ends, the account is signed out of the console.\n\n" + GTA_SAVES[1] +
+                 "\n\nYou need a PS5 and an internet connection. Don't change the account settings, don't make purchases "
+                 "on it and never send the password of your own PSN account."),
+    "psn_instr": ("После оплаты: PS5 → «Добавить пользователя» → «Играть как гость» → «Войти другим способом», затем "
+                  "пришлите в чат заказа 6 цифр с экрана или ссылку из QR-кода. !время — сколько осталось.",
+                  "After payment: PS5 > Add User > Play as a Guest > Sign In Another Way, then send the 6-digit code from "
+                  "the screen or the QR-code link to the order chat. !time — time left."),
     "off_title": ("{game} — Steam-аккаунт навсегда (оффлайн)", "{game} — lifetime Steam account (offline)"),
     "off_desc": ("Игра {game} навсегда на общем Steam-аккаунте — в оффлайн-режиме Steam.\n\n{about}"
                  "Как играть:\n1. После оплаты логин и пароль придут в чат заказа.\n2. Войдите в Steam; код Steam Guard — "
@@ -136,7 +172,23 @@ TEXTS = {
         "off_creds": "💿 {game}\nЛогин: {login}\nПароль: {password}\nКод Steam Guard — !код {login}",
         "off_none": "🔎 Не вижу у вас оффлайн-игр. Если только что оплатили — подождите минуту и повторите.",
         "help": ("📋 Команды:\n!код — код Steam Guard (несколько аккаунтов: !код логин)\n!время — сколько осталось\n"
-                 "!данные — логин и пароль ещё раз\n!продлить — продлить этот же аккаунт\n!офлайн — оффлайн-игры навсегда"),
+                 "!данные — логин и пароль ещё раз\n!продлить — продлить этот же аккаунт\n!офлайн — оффлайн-игры навсегда\n"
+                 "GTA 6 на PS5 — пришлите 6 цифр с экрана входа PS5 или ссылку из QR-кода"),
+        "psn_prompt": ("🎮 GTA 6 на PS5 — заказ принят!\n\n"
+                       "На консоли: «Добавить пользователя» → «Играть как гость» → «Войти другим способом».\n"
+                       "Пришлите сюда 6 цифр с экрана PS5 или ссылку из QR-кода. Не закрывайте экран входа, пока вход "
+                       "не подтвердится.\n\n⏳ Код жду {wait} мин. Срок аренды ({hours} ч) начнётся после входа.\n"
+                       "⚠️ Не присылайте пароль от своего PSN.\n\n💾 {saves}"),
+        "psn_checking": "🔐 Код принят — подтверждаю вход на PS5, обычно около минуты. Не закрывайте экран входа.",
+        "psn_bad_code": "⚠️ Код не принят: {why}\nОбновите код на экране PS5 и пришлите новый — 6 цифр или ссылку из QR-кода.",
+        "psn_busy": "⚠️ Сейчас не могу проверить код. Пришлите его ещё раз через минуту.",
+        "psn_retry": "⚠️ Вход не подтвердился. Обновите код на экране PS5 и пришлите новый код или ссылку из QR-кода.",
+        "psn_active": "✅ Вход подтверждён — GTA 6 готова к запуску!\n🕒 Аренда до {expires} (МСК). Сколько осталось — !время",
+        "psn_warn": "⏳ Аренда GTA 6 на PS5 закончится через {left}. После этого аккаунт выйдет с консоли.",
+        "psn_ended": "🏁 Аренда GTA 6 на PS5 завершена — аккаунт выйдет с консоли. Спасибо! Будем рады отзыву 💚",
+        "psn_refunded": "⌛ Время для входа истекло — аренда GTA 6 отменена. Продавец оформит возврат.",
+        "psn_time": "⌛ GTA 6 (PS5): осталось {left} — до {expires} (МСК)",
+        "psn_wait": "🎮 GTA 6 (PS5): жду код входа — 6 цифр с экрана PS5 или ссылку из QR-кода.",
     },
     "en": {
         "delivery": ("🎮 {game} — your account is ready!\n\n👤 Login: {login}\n🔑 Password: {password}\n"
@@ -165,7 +217,23 @@ TEXTS = {
         "off_creds": "💿 {game}\nLogin: {login}\nPassword: {password}\nSteam Guard code — !code {login}",
         "off_none": "🔎 No offline games found. If you've just paid, wait a minute and try again.",
         "help": ("📋 Commands:\n!code — Steam Guard code (several accounts: !code login)\n!time — time left\n"
-                 "!data — login and password again\n!extend — extend this account\n!offline — lifetime offline games"),
+                 "!data — login and password again\n!extend — extend this account\n!offline — lifetime offline games\n"
+                 "GTA 6 on PS5 — send the 6-digit code from the PS5 sign-in screen or the QR-code link"),
+        "psn_prompt": ("🎮 GTA 6 on PS5 — order accepted!\n\n"
+                       "On the console: Add User > Play as a Guest > Sign In Another Way.\n"
+                       "Send the 6-digit code from the PS5 screen or the QR-code link here. Keep the sign-in screen open "
+                       "until sign-in is confirmed.\n\n⏳ I'll wait {wait} min for the code. The {hours} h term starts "
+                       "after sign-in.\n⚠️ Never send the password of your own PSN account.\n\n💾 {saves}"),
+        "psn_checking": "🔐 Code received — confirming sign-in on the PS5, usually about a minute. Keep the sign-in screen open.",
+        "psn_bad_code": "⚠️ Code rejected: {why}\nRefresh the code on the PS5 screen and send a new one — 6 digits or the QR-code link.",
+        "psn_busy": "⚠️ Can't check the code right now. Send it again in a minute.",
+        "psn_retry": "⚠️ Sign-in wasn't confirmed. Refresh the code on the PS5 screen and send a new code or QR-code link.",
+        "psn_active": "✅ Sign-in confirmed — GTA 6 is ready to play!\n🕒 Rental until {expires} (MSK). Time left — !time",
+        "psn_warn": "⏳ Your GTA 6 PS5 rental ends in {left}. Then the account will be signed out of the console.",
+        "psn_ended": "🏁 Your GTA 6 PS5 rental has ended — the account will be signed out of the console. Thank you! 💚",
+        "psn_refunded": "⌛ The sign-in time ran out — the GTA 6 rental was cancelled. The seller will refund the order.",
+        "psn_time": "⌛ GTA 6 (PS5): {left} left — until {expires} (MSK)",
+        "psn_wait": "🎮 GTA 6 (PS5): waiting for the sign-in code — 6 digits from the PS5 screen or the QR-code link.",
     },
 }
 
@@ -184,6 +252,8 @@ HUMAN = {
     "not_found": "игра или аренда не найдена на MUVSell", "forbidden": "ключ MUVSell не привязан к аккаунту или аккаунт заблокирован",
     "bad_request": "MUVSell отклонил запрос", "wait": "слишком часто — MUVSell просит подождать",
     "net": "MUVSell не отвечает (сеть)", "no_account": "аренда создана, но аккаунт не выдан — выдайте вручную с сайта",
+    "term_limit": "срок аренды GTA 6 больше 720 ч — уменьшите срок или количество",
+    "http_503": "аренда PS5 временно недоступна (нет подключения к PSN)",
 }
 ERRORS = {400: "bad_request", 401: "bad_key", 402: "balance", 403: "forbidden", 404: "not_found", 409: "no_stock", 429: "wait"}
 
@@ -321,6 +391,35 @@ class Muv:
     def offline_code(self, purchase_id):
         return self.call("GET", f"/offline/purchases/{purchase_id}/code")
 
+    # GTA 6 на PS5: покупка, код входа с экрана консоли, статусы заказов
+    def psn_info(self):
+        return self.call("GET", "/psn")
+
+    def psn_cost(self, hours):
+        data, _ = self.call("POST", "/psn/quote", {"term": f"{int(hours)}h"})
+        return float(data["priceRub"]) if data and data.get("priceRub") is not None else None
+
+    def psn_rent(self, hours, request_id, pay):
+        return self.paid("/psn/buy", {"term": f"{int(hours)}h", "requestId": request_id,
+                                      "payWith": "rub" if pay == "auto" else pay}, pay)
+
+    def psn_orders(self):
+        data, err = self.call("GET", "/psn/orders")
+        return (data.get("orders") or [] if data else None), err
+
+    def psn_code(self, order_id, code):
+        return self.call("POST", f"/psn/orders/{order_id}/code", {"code": code})
+
+    def catalog(self):
+        """Игры аренды MUVSell и в конце GTA 6 (PS5) — если ключ видит аренду PS5."""
+        prods, err = self.products()
+        if prods is None:
+            return None, err
+        info, _ = self.psn_info()
+        if info and info.get("terms"):
+            prods = list(prods) + [_gta_product(info)]
+        return prods, err
+
 
 # ============================================================== помощники
 
@@ -376,6 +475,24 @@ def _first_account(rental):
     return None, None
 
 
+def _gta_product(info):
+    """GET /psn → «игра» GTA 6 (PS5) в списке аренды: сроки и цены PS5, свободные консоли."""
+    terms = [t for t in info.get("terms") or [] if t.get("hours")]
+    lim = info.get("limits") or {}
+    return {"id": GTA_GAME_ID, "name": GTA_NAME, "psn": True, "image": SITE + "/img/gta6.jpg", "description": GTA_ABOUT,
+            "available": bool(info.get("available")), "inStock": int(info.get("availableCount") or 0),
+            "pricePerHourRub": next((t.get("priceRub") for t in terms if int(t["hours"]) == 1), None),
+            "minHours": int(lim.get("minHours") or 1), "maxHours": int(lim.get("maxHours") or PSN_MAX_HOURS),
+            "prices": [{"hours": int(t["hours"]), "priceRub": t.get("priceRub")} for t in terms]}
+
+
+def _psn_code_like(text):
+    """6–8 цифр с экрана входа PS5 или ссылка из её QR-кода."""
+    s = str(text or "").strip()
+    return bool(re.fullmatch(r"\d{6,8}", re.sub(r"[\s-]", "", s)) and len(s) <= 12
+                or re.match(r"https?://id\.sonyentertainmentnetwork\.com/id/PSsignin", s, re.I))
+
+
 def _norm(text):
     return re.sub(r"[^0-9a-zа-я]+", "", str(text or "").lower().replace("ё", "е"))
 
@@ -415,13 +532,15 @@ class Core:
     def _st(self):
         st = self.host.load() or {}
         for k, v in (("bindings", {}), ("rentals", []), ("offline", []), ("done", []), ("pending", {}),
-                     ("issuing", {}), ("ext_wait", {}), ("paused", []), ("chat_ref", {}), ("t", {}), ("stats", {})):
+                     ("issuing", {}), ("ext_wait", {}), ("paused", []), ("chat_ref", {}), ("t", {}), ("stats", {}),
+                     ("psn", [])):
             st.setdefault(k, v)
         return st
 
     def _save(self, st):
         st["rentals"] = [r for r in st["rentals"] if not r.get("ended") or _now() - r.get("exp", 0) < 7 * 86400][-1500:]
         st["offline"] = st["offline"][-1500:]
+        st["psn"] = [r for r in st["psn"] if r.get("status") in PSN_LIVE or _now() - r.get("at", 0) < 14 * 86400][-500:]
         st["done"] = st["done"][-3000:]
         st["chat_ref"] = dict(list(st["chat_ref"].items())[-3000:])
         self.host.save(st)
@@ -446,6 +565,8 @@ class Core:
 
     # ---------- привязки
     def bind(self, offer_id, kind, game_id, game, hours=0, title=""):
+        if str(game_id) == GTA_GAME_ID:
+            kind = "psn"
         with self.host.lock:
             st = self._st()
             st["bindings"][str(offer_id)] = {"offer_id": str(offer_id), "kind": kind, "game_id": str(game_id),
@@ -532,6 +653,8 @@ class Core:
         per = next((h for h in (_hours_of(o.get("user_data")) for o in info.get("options") or []
                                 if o.get("user_data_id")) if h and h <= 720), None) or int(b.get("hours") or 1)
         hours = per * qty
+        if b["kind"] == "psn":
+            return self._psn(invoice, chat, lang, b, hours, api, cfg)
         ext = self._ext_target(st, ref, b["game_id"], cfg)
         if ext:
             return self._extend(invoice, chat, lang, b, ext, hours, api, cfg)
@@ -564,6 +687,113 @@ class Core:
                              f"{b['game']}: логин {acc['login']} — отправьте данные вручную.")
         elif cfg.get("notify_sales"):
             self.host.notify(f"✅ Заказ #{invoice}: выдана аренда {b['game']}", f"{hours} ч, логин {acc['login']}")
+
+    def _psn(self, invoice, chat, lang, b, hours, api, cfg):
+        """GTA 6 на PS5: аренда на MUVSell, затем покупатель присылает в чат код с экрана входа PS5."""
+        if hours > PSN_MAX_HOURS:
+            return self._fail(invoice, chat, lang, b, "term_limit", api)
+        self.host.log(f"заказ {invoice}: GTA 6 (PS5) на {hours} ч")
+        data, err = api.psn_rent(hours, f"gg-{invoice}", cfg.get("pay") or "auto")
+        if not data:
+            return self._fail(invoice, chat, lang, b, err, api)
+        o = data.get("order") or {}
+        if not o.get("id"):
+            return self._fail(invoice, chat, lang, b, "no_account", api)
+        rec = {"order": invoice, "psn_id": o["id"], "chat": chat, "lang": lang, "game": b["game"],
+               "offer_id": b["offer_id"], "hours": int(o.get("hours") or hours), "status": o.get("status") or "await_code",
+               "exp": _ts(o.get("endsAt")), "error": o.get("error"), "warned": False, "at": _now()}
+        with self.host.lock:
+            st = self._st()
+            st["psn"] = [r for r in st["psn"] if r.get("order") != invoice] + [rec]
+            day = datetime.now(MSK).strftime("%Y-%m-%d")
+            st["stats"][day] = st["stats"].get(day, 0) + 1
+            st["stats"] = dict(sorted(st["stats"].items())[-60:])
+            self._save(st)
+        self._mark(invoice)
+        left = _ts(o.get("codeDeadline")) - _now()
+        wait = max(1, int(left // 60)) if left > 0 else 60
+        if rec["status"] == "active":
+            text = self._t("psn_active", lang, expires=_msk(rec["exp"]))
+        elif rec["status"] == "approving":
+            text = self._t("psn_checking", lang)
+        else:
+            text = self._t("psn_prompt", lang, wait=wait, hours=rec["hours"], saves=GTA_SAVES[lang == "en"])
+        if not self._send(chat, text):
+            self.host.notify(f"⚠️ Заказ #{invoice}: аренда GTA 6 взята, но сообщение покупателю не ушло",
+                             "Напишите в чат заказа: на PS5 «Добавить пользователя» → «Играть как гость» → «Войти другим "
+                             "способом» и пришлите 6 цифр с экрана.")
+        elif cfg.get("notify_sales"):
+            self.host.notify(f"🎮 Заказ #{invoice}: GTA 6 на PS5, {rec['hours']} ч", "Жду код входа от покупателя.")
+
+    def _psn_code(self, chat, text):
+        """Покупатель прислал код/QR-ссылку: отдаём его заказу GTA 6 этого чата, который ждёт код."""
+        st = self._st()
+        rec = next((r for r in reversed(st["psn"]) if r.get("chat") == chat and r.get("status") == "await_code"), None)
+        if not rec:
+            return False
+        lang = rec.get("lang", "ru")
+        api = self.api()
+        if not api:
+            self._send(chat, self._t("psn_busy", lang))
+            return True
+        data, err = api.psn_code(rec["psn_id"], str(text).strip())
+        if err:
+            if err == "net":
+                self._send(chat, self._t("psn_busy", lang))
+            else:
+                self._send(chat, self._t("psn_bad_code", lang, why=(api.error or api.human(err)).rstrip(".")))
+            return True
+        o = (data or {}).get("order") or {}
+        self._psn_patch(rec, status=o.get("status") or "approving", error=None)
+        self._send(chat, self._t("psn_checking", lang))
+        return True
+
+    def _psn_patch(self, rec, **fields):
+        with self.host.lock:
+            st = self._st()
+            for r in st["psn"]:
+                if r.get("psn_id") == rec.get("psn_id"):
+                    r.update(fields)
+            self._save(st)
+
+    def _psn_tick(self, cfg):
+        """Статусы заказов GTA 6: вход подтверждён, код не подошёл, нет кода (возврат), напоминание, конец."""
+        live = [r for r in self._st()["psn"] if r.get("status") in PSN_LIVE]
+        api = self.api() if live else None
+        if not api:
+            return
+        orders, _ = api.psn_orders()
+        if orders is None:
+            return
+        by = {str(o.get("id")): o for o in orders}
+        warn = int(cfg.get("warn_minutes") or 0) * 60
+        for r in live:
+            o = by.get(str(r.get("psn_id")))
+            lang = r.get("lang", "ru")
+            if not o:
+                if r.get("exp") and _now() > r["exp"] + 86400:  # выпал из списка MUVSell давно после конца
+                    self._psn_patch(r, status="done")
+                continue
+            status, prev = o.get("status") or r["status"], r["status"]
+            fields = {"status": status, "exp": _ts(o.get("endsAt")) or r.get("exp") or 0}
+            if status == "await_code" and o.get("error") and o.get("error") != r.get("error"):
+                fields["error"] = o.get("error")
+                self._send(r["chat"], self._t("psn_retry", lang))
+            elif status == "active" and prev != "active":
+                self._send(r["chat"], self._t("psn_active", lang, expires=_msk(fields["exp"])))
+                if cfg.get("notify_sales"):
+                    self.host.notify(f"✅ Заказ #{r['order']}: GTA 6 запущена на PS5", f"до {_msk(fields['exp'])} (МСК)")
+            elif status == "active" and warn and not r.get("warned") and 0 < fields["exp"] - _now() <= warn:
+                fields["warned"] = True
+                self._send(r["chat"], self._t("psn_warn", lang, left=_left(fields["exp"] - _now(), lang)))
+            elif status == "refunded":
+                self._send(r["chat"], self._t("psn_refunded", lang))
+                self.host.notify(f"↩️ Заказ #{r['order']}: покупатель не прислал код PS5 — MUVSell вернул деньги",
+                                 "Оформите возврат покупателю в кабинете площадки.")
+            elif status in ("ending", "done") and prev not in ("ending", "done"):
+                self._send(r["chat"], self._t("psn_ended", lang))
+            if any(r.get(k) != v for k, v in fields.items()):
+                self._psn_patch(r, **fields)
 
     def _ext_target(self, st, ref, game_id, cfg):
         """Покупатель написал !продлить и купил ту же игру в течение ext_minutes — продлеваем его аренду."""
@@ -638,7 +868,10 @@ class Core:
 
     # ---------- чат
     def on_message(self, chat_id, text):
-        """Сообщение покупателя в чате заказа. Ответ — только на команды с «!», остальное не трогаем."""
+        """Сообщение покупателя в чате заказа. Ответ — на команды с «!» и на код входа PS5 (заказ GTA 6 ждёт его),
+        остальное не трогаем."""
+        if _psn_code_like(text):
+            return self._psn_code(str(chat_id), text)
         words = str(text or "").strip().split()
         if not words or not words[0].startswith("!"):
             return
@@ -662,6 +895,14 @@ class Core:
                                                         password=p["password"]) for p in offs[-5:]))
         if action == "code":
             return self._code(chat, lang, arg, mine, offs)
+        ps = [r for r in st["psn"] if r.get("chat") == chat and r.get("status") in ("await_code", "approving", "active")]
+        if action == "time" and ps:
+            lines = [self._t("psn_time", lang, left=_left(r["exp"] - _now(), lang), expires=_msk(r["exp"]))
+                     if r["status"] == "active" and r.get("exp") else self._t("psn_checking", lang)
+                     if r["status"] == "approving" else self._t("psn_wait", lang) for r in ps]
+            lines += [self._t("time_left", lang, game=r["game"], login=r["login"], left=_left(r["exp"] - _now(), lang),
+                              expires=_msk(r["exp"])) for r in mine]
+            return self._send(chat, "\n".join(lines))
         if not mine:
             return self._send(chat, self._t("no_rental", lang))
         if arg:
@@ -699,7 +940,7 @@ class Core:
                 self._save(st)
         return ref
 
-    def _code(self, chat, lang, arg, mine, offs):
+    def _code(self, chat, lang, arg, mine, offs, again=True):
         api = self.api()
         targets = [("rent", r) for r in mine] + [("off", p) for p in offs]
         if arg:
@@ -727,9 +968,9 @@ class Core:
             c = data if data and data.get("code") else None
             if err == "no_stock" and re.search(r"нет Steam Guard", api.error or ""):
                 return self._send(chat, self._t("no_guard", lang, login=x["login"]))
-        if c and int(c.get("expiresIn") or 30) < 5:  # код вот-вот сменится — ждём свежий
+        if c and again and int(c.get("expiresIn") or 30) < 5:  # код вот-вот сменится — ждём свежий (один раз)
             time.sleep(int(c["expiresIn"]) + 1)
-            return self._code(chat, lang, x["login"].lower(), mine, offs)
+            return self._code(chat, lang, x["login"].lower(), mine, offs, again=False)
         if c and c.get("code"):
             return self._send(chat, self._t("code", lang, login=x["login"], code=c["code"], ttl=c.get("expiresIn", 30)))
         self._send(chat, self._t("code_fail", lang))
@@ -763,6 +1004,7 @@ class Core:
                     self._save(s2)
                 self.on_order(inv)
         self._rentals(cfg)
+        self._psn_tick(cfg)
         if self._due("refund", REFUND_SEC):
             self._refunds()
         if cfg.get("auto_stock") and self._due("stock", STOCK_SEC):
@@ -835,12 +1077,13 @@ class Core:
         api = self.api()
         if not api:
             return
-        prods, err = api.products()
+        prods, err = api.catalog()
         if prods is None:
             return
         free = {str(p.get("id")): int(p.get("inStock") or 0) for p in prods}
         st = self._st()
-        rent = [b for b in st["bindings"].values() if b.get("kind") == "rent" and b.get("enabled")]
+        rent = [b for b in st["bindings"].values() if b.get("enabled") and (b.get("kind") == "rent"
+                or b.get("kind") == "psn" and GTA_GAME_ID in free)]
         paused = set(st["paused"])
         stop = [b["offer_id"] for b in rent if free.get(b["game_id"], 0) <= 0 and b["offer_id"] not in paused]
         back = [b["offer_id"] for b in rent if free.get(b["game_id"], 0) > 0 and b["offer_id"] in paused]
@@ -864,11 +1107,12 @@ class Core:
         """Привязки с «ценой по наценке»: цена оффера = стоимость на MUVSell × (1 + наценка %), вверх до рубля."""
         api = self.api()
         st = self._st()
-        todo = [b for b in st["bindings"].values() if b.get("auto_price") and b.get("kind") == "rent" and b.get("hours")]
+        todo = [b for b in st["bindings"].values() if b.get("auto_price") and b.get("kind") in ("rent", "psn")
+                and b.get("hours")]
         if not api or not todo:
             return
         for b in todo:
-            cost = api.cost(b["game_id"], int(b["hours"]))
+            cost = api.psn_cost(int(b["hours"])) if b["kind"] == "psn" else api.cost(b["game_id"], int(b["hours"]))
             if not cost:
                 continue
             price = math.ceil(cost * (1 + float(b.get("markup") or 0) / 100))
@@ -901,8 +1145,9 @@ class Core:
             if kind not in ("rent", "off") or not g:
                 report.append(f"{gid}: игры нет на MUVSell")
                 continue
+            want = "offline" if kind == "off" else "psn" if game_id == GTA_GAME_ID else "rent"
             have = next((b for b in self._st()["bindings"].values() if b.get("listed") and b["game_id"] == game_id
-                         and b["kind"] == ("rent" if kind == "rent" else "offline")), None)
+                         and b["kind"] == want), None)
             if have:
                 report.append(f"{g['name']}: уже выставлена — товар #{have['offer_id']}")
                 continue
@@ -935,25 +1180,29 @@ class Core:
             return None
         return f"data:image/{kind};base64," + base64.b64encode(raw).decode()
 
-    def _category(self, name, cfg):
-        """Конечная категория GGSEL для игры: «…<игра>…Аренда…» → ID из настроек → «…<игра>…Аккаунты…»."""
-        try:
-            data = self.host.gg("GET", "/categories/search", params={"q": name[:60], "limit": 50}, version="v2")
-        except Exception as e:
-            self.host.log(f"поиск категории «{name}»: {e}", "warning")
-            data = {}
-        key = _norm(name)
+    def _category(self, name, cfg, alt=()):
+        """Конечная категория GGSEL для игры: «…<игра>…Аренда…» → ID из настроек → «…<игра>…Аккаунты…».
+        alt — другие названия игры (GTA 6: «Grand Theft Auto VI»…), ищем и по ним."""
+        best, best_score = None, 0
+        for q in (name, *alt):
+            try:
+                data = self.host.gg("GET", "/categories/search", params={"q": q[:60], "limit": 50}, version="v2")
+            except Exception as e:
+                self.host.log(f"поиск категории «{q}»: {e}", "warning")
+                data = {}
+            key = _norm(q)
 
-        def score(c):
-            where = f"{c.get('tree') or ''} {c.get('title') or ''}"
-            if c.get("has_children") or not key or key not in _norm(where):
-                return 0
-            return 2 if re.search(r"аренд|rent", where, re.I) else 1 if re.search(r"аккаунт|account", where, re.I) else 0
+            def score(c):
+                where = f"{c.get('tree') or ''} {c.get('title') or ''}"
+                if c.get("has_children") or not key or key not in _norm(where):
+                    return 0
+                return 2 if re.search(r"аренд|rent", where, re.I) else 1 if re.search(r"аккаунт|account", where, re.I) else 0
 
-        cats = sorted(_list(data, "data"), key=score, reverse=True)
-        best = cats[0] if cats and score(cats[0]) else None
-        if best and score(best) == 2:
-            return int(best["id"]), best.get("tree") or best.get("title")
+            for c in _list(data, "data"):
+                if score(c) > best_score:
+                    best, best_score = c, score(c)
+            if best_score == 2:
+                return int(best["id"]), best.get("tree") or best.get("title")
         own = int(float(cfg.get("list_category") or 0))
         if own > 0:
             return own, f"#{own} из настроек"
@@ -970,14 +1219,14 @@ class Core:
         for h in terms:
             if not lo <= h <= hi:
                 continue
-            cost = known.get(h) or api.cost(g["id"], h)
+            cost = known.get(h) or (api.psn_cost(h) if g.get("psn") else api.cost(g["id"], h))
             if cost:
                 out.append((h, int(math.ceil(cost * (1 + markup / 100)))))
         return out
 
     def _list_one(self, kind, g, terms, markup, cfg, api):
         name = g["name"]
-        cat, where = self._category(name, cfg)
+        cat, where = self._category(*((GTA_ALT[0], cfg, GTA_ALT[1:]) if g.get("psn") else (name, cfg)))
         if not cat:
             return (f"{name}: не выставлена — не нашёл категорию GGSEL. Укажите запасную категорию в настройках "
                     "(«Категория GGSEL, если своя для игры не нашлась»; без Lovsel — list_category)")
@@ -991,7 +1240,7 @@ class Core:
         base_h, base = prices[0] if rent else (0, int(math.ceil(float(g.get("priceRub") or 0) * (1 + markup / 100))))
         if base <= 0:
             return f"{name}: не выставлена — нет цены на MUVSell"
-        p = "rent_" if rent else "off_"
+        p = "psn_" if g.get("psn") else "rent_" if rent else "off_"
         body = {"currency": "RUB", "price": base, "category_id": cat, "cover_image_ru": cover, "cover_image_en": cover,
                 "is_autoselling": False, "is_unlimited_quantity": True}
         for i, lang in enumerate(("ru", "en")):
@@ -1039,7 +1288,7 @@ class Core:
         api = self.api()
         if not api:
             return [], [], "no_key"
-        rent, err = api.products()
+        rent, err = api.catalog()
         off, err2 = api.offline_catalog()
         return rent or [], off or [], err or err2
 
@@ -1180,7 +1429,8 @@ if _SDK:
         if author in ("seller", "me", "self", "shop", "продавец") or msg.get("seller"):
             return
         chat = event.get("chat_id") or msg.get("chat_id")
-        if chat and str(msg.get("text") or "").strip().startswith("!"):
+        text = str(msg.get("text") or "").strip()
+        if chat and (text.startswith("!") or _psn_code_like(text)):
             _bg(_core(ctx).on_message, chat, msg.get("text"))
 
     @app.on("order_status")
@@ -1201,6 +1451,7 @@ if _SDK:
         core = _core(ctx)
         st, cfg = core._st(), core.cfg()
         live = [r for r in st["rentals"] if not r.get("ended") and r["exp"] > _now()]
+        live += [r for r in st["psn"] if r.get("status") in PSN_LIVE]
         today = st["stats"].get(datetime.now(MSK).strftime("%Y-%m-%d"), 0)
         blocks = []
         if not cfg.get("muvsell_key"):
@@ -1247,7 +1498,8 @@ if _SDK:
         st = _core(ctx)._st()
         paused = set(st["paused"])
         rows = [{"id": b["offer_id"], "offer": b.get("title") or b["offer_id"], "game": b["game"],
-                 "kind": "Навсегда (оффлайн)" if b["kind"] == "offline" else f"Аренда, {b['hours']} ч за 1 шт",
+                 "kind": "Навсегда (оффлайн)" if b["kind"] == "offline" else f"GTA 6 на PS5, {b['hours']} ч за 1 шт"
+                 if b["kind"] == "psn" else f"Аренда, {b['hours']} ч за 1 шт",
                  "hours": b.get("hours") or 0, "auto_price": bool(b.get("auto_price")), "markup": b.get("markup") or 0,
                  "state": ui.badge("Пауза — нет аккаунтов", "warning") if b["offer_id"] in paused
                  else ui.badge("Работает", "success") if b.get("enabled") else ui.badge("Выключена", "neutral"),
@@ -1327,7 +1579,8 @@ if _SDK:
         if err == "no_key":
             return [ui.empty("Нужен API-ключ MUVSell", "Вставьте его в «Настройки» плагина.")]
         st, cfg = core._st(), core.cfg()
-        listed = {(b["kind"], b["game_id"]): b["offer_id"] for b in st["bindings"].values() if b.get("listed")}
+        listed = {("rent" if b["kind"] == "psn" else b["kind"], b["game_id"]): b["offer_id"]
+                  for b in st["bindings"].values() if b.get("listed")}
         terms = ", ".join(TERMS.get(int(t), (f"{t} ч",))[0] for t in cfg.get("list_terms") or [] if str(t).isdigit())
         rows = [{"id": f"rent:{g['id']}", "game": g["name"], "kind": "Аренда",
                  "price": f"от {(g.get('fromPrice') or {}).get('priceRub') or g.get('pricePerHourRub') or '?'} ₽",
@@ -1377,6 +1630,11 @@ if _SDK:
                  "hours": r.get("hours"), "ends": datetime.fromtimestamp(r["exp"], timezone.utc).isoformat(),
                  "state": ui.badge("Идёт", "success") if not r.get("ended") and r["exp"] > _now()
                  else ui.badge("Завершена", "neutral")} for r in reversed(st["rentals"])]
+        rows = [{"id": f"psn:{r['order']}", "order": r["order"], "game": GTA_NAME, "login": "вход по коду PS5",
+                 "hours": r.get("hours"), "ends": datetime.fromtimestamp(r["exp"], timezone.utc).isoformat() if r.get("exp")
+                 else None, "state": ui.badge(PSN_STATE.get(r.get("status"), (r.get("status"), "neutral"))[0],
+                                              PSN_STATE.get(r.get("status"), ("", "neutral"))[1])}
+                for r in reversed(st["psn"])] + rows
         return [ui.card(None, [ui.table(
             [ui.column("order", "Заказ", format="code"), ui.column("game", "Игра"), ui.column("login", "Логин", format="code"),
              ui.column("hours", "Часов", format="number", align="right"), ui.column("ends", "До", format="datetime"),
